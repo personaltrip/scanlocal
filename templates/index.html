@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>局域网雷达 Ultimate</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <style>
+        /* 核心配色与边框风格 */
+        .type-pi { background-color: #fff5f5 !important; border-left: 5px solid #ff4d4f; }
+        .type-apple { background-color: #f9f0ff !important; border-left: 5px solid #722ed1; }
+        .type-camera { background-color: #f6ffed !important; border-left: 5px solid #52c41a; }
+        .type-nas { background-color: #e6f7ff !important; border-left: 5px solid #1890ff; }
+        
+        .cursor-pointer { cursor: pointer; transition: all 0.2s ease; }
+        .cursor-pointer:hover { background-color: rgba(0,0,0,0.03); transform: translateX(3px); }
+        
+        /* 端口图标 */
+        .port-icon { width: 25px; display: inline-block; text-align: center; margin-right: 8px; font-size: 1.1em; }
+        
+        /* 脚本代码块 */
+        .script-box {
+            background-color: #2d2d2d;
+            color: #dcdcdc;
+            border-radius: 4px;
+            padding: 10px;
+            margin-top: 8px;
+            font-size: 0.85em;
+            font-family: Consolas, Monaco, 'Courier New', monospace;
+            white-space: pre-wrap;
+        }
+        
+        /* 动画 */
+        .fade-in { animation: fadeIn 0.4s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-light">
+
+<div class="container py-5">
+    <div class="d-flex justify-content-between align-items-center mb-5">
+        <div>
+            <h2 class="mb-0 fw-bold text-dark">📡 局域网雷达 <span class="badge bg-dark rounded-pill fs-6 align-middle ms-2">Ultimate</span></h2>
+            <p class="text-muted mb-0 mt-1 small">极速主机发现 · 深度指纹识别 (-A T4)</p>
+        </div>
+        <button class="btn btn-light border shadow-sm btn-sm" onclick="location.reload()">🔄 Clear</button>
+    </div>
+    
+    <div class="card p-4 mb-5 shadow-sm border-0 rounded-4">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-9">
+                <div class="input-group input-group-lg">
+                    <span class="input-group-text bg-white border-end-0"><i class="bi">🎯</i></span>
+                    <input type="text" id="targetIp" class="form-control border-start-0 ps-0" value="{{ default_subnet }}" placeholder="192.168.1.0/24">
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="d-grid">
+                    <button class="btn btn-primary btn-lg rounded-3" onclick="startScan()" id="btnStart">
+                        🚀 开始扫描
+                    </button>
+                    <button class="btn btn-danger btn-lg rounded-3" onclick="stopScan()" id="btnStop" style="display:none;">
+                        🛑 停止扫描
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-4" id="progressArea" style="display:none;">
+            <div class="d-flex justify-content-between small mb-1">
+                <span id="scanStatusText" class="fw-bold text-primary">初始化引擎...</span>
+                <span id="scanPercentText" class="text-muted">0%</span>
+            </div>
+            <div class="progress" style="height: 10px;">
+                <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary" role="progressbar" style="width: 0%"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="table-responsive fade-in" id="resultArea" style="display:none;">
+        <table class="table table-hover bg-white shadow-sm rounded-4 overflow-hidden align-middle">
+            <thead class="bg-light text-secondary">
+                <tr>
+                    <th class="py-3 ps-4" style="width: 35%">IP 地址</th>
+                    <th style="width: 30%">MAC / 厂商</th>
+                    <th style="width: 15%">设备类型</th>
+                    <th class="py-3 pe-4 text-end" style="width: 20%">操作</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+        <div class="text-center text-muted mt-4 small">
+            本次扫描共发现 <span id="hostCount" class="fw-bold text-dark">0</span> 台设备
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="detailModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title">🔍 深度扫描报告 (-A T4)</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4 bg-light">
+                <h3 class="text-center mb-4 font-monospace fw-bold text-dark" id="modalIpDisplay"></h3>
+                
+                <div id="modalLoading" class="text-center py-5">
+                    <div class="spinner-border text-primary" style="width: 3rem; height: 3rem;"></div>
+                    <p class="mt-3 text-muted fw-bold">正在进行深度指纹探测...</p>
+                    <small class="text-muted">正在执行版本检测、OS 猜测及脚本扫描</small>
+                </div>
+
+                <div id="modalContent" style="display:none;">
+                    <div class="card mb-4 border-0 shadow-sm">
+                        <div class="card-body d-flex align-items-center">
+                            <div class="bg-primary bg-opacity-10 p-3 rounded-circle me-3">
+                                <span class="fs-4">🖥️</span>
+                            </div>
+                            <div>
+                                <small class="text-muted text-uppercase fw-bold" style="font-size: 0.75rem;">操作系统推测</small>
+                                <div id="osInfo" class="fs-5 fw-bold text-dark">Unknown</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h6 class="text-muted fw-bold text-uppercase small mb-3 ps-1">开放端口与服务详情</h6>
+                    <div class="list-group shadow-sm" id="portList"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let eventSource = null;
+
+async function startScan() {
+    const target = document.getElementById('targetIp').value;
+    
+    // UI 切换
+    document.getElementById('btnStart').style.display = 'none';
+    document.getElementById('btnStop').style.display = 'block';
+    document.getElementById('resultArea').style.display = 'none';
+    document.getElementById('progressArea').style.display = 'block';
+    
+    updateProgress(1, "正在启动 Nmap 引擎...");
+    
+    try {
+        const res = await fetch('/start_scan', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({target})
+        });
+        const data = await res.json();
+        
+        if (data.status === 'busy') {
+            alert(data.msg);
+            resetUI();
+            return;
+        }
+        startListening();
+    } catch (e) {
+        alert("启动失败: " + e);
+        resetUI();
+    }
+}
+
+async function stopScan() {
+    updateProgress(100, "正在强制终止...");
+    if (eventSource) eventSource.close();
+    try { await fetch('/stop_scan', { method: 'POST' }); } catch(e){}
+    setTimeout(() => { resetUI(); }, 800);
+}
+
+function startListening() {
+    if (eventSource) eventSource.close();
+    eventSource = new EventSource('/stream');
+    eventSource.onmessage = function(e) {
+        if(e.data === ": keep-alive") return;
+        const data = JSON.parse(e.data);
+        
+        if (data.status === 'progress') {
+            updateProgress(data.percent, data.msg);
+        } else if (data.status === 'complete') {
+            updateProgress(100, "扫描完成");
+            setTimeout(() => {
+                renderTable(data.data);
+                eventSource.close();
+                resetUI();
+            }, 500);
+        } else if (data.status === 'error') {
+            if (!data.msg.includes("终止")) alert("错误: " + data.msg);
+            eventSource.close();
+            resetUI();
+        }
+    };
+    eventSource.onerror = function() { eventSource.close(); resetUI(); };
+}
+
+function updateProgress(percent, msg) {
+    document.getElementById('progressBar').style.width = percent + '%';
+    document.getElementById('scanStatusText').innerText = msg;
+    document.getElementById('scanPercentText').innerText = percent + '%';
+}
+
+function resetUI() {
+    document.getElementById('btnStart').style.display = 'block';
+    document.getElementById('btnStop').style.display = 'none';
+    document.getElementById('progressArea').style.display = 'none';
+    document.getElementById('progressBar').style.width = '0%';
+}
+
+function renderTable(data) {
+    const tbody = document.getElementById('tableBody');
+    tbody.innerHTML = '';
+    document.getElementById('hostCount').innerText = data.length;
+    
+    data.forEach(host => {
+        let rowClass = '';
+        if (host.type.includes('Raspberry')) rowClass = 'type-pi';
+        else if (host.type.includes('Apple')) rowClass = 'type-apple';
+        else if (host.type.includes('Camera')) rowClass = 'type-camera';
+        else if (host.type.includes('NAS')) rowClass = 'type-nas';
+
+        let wolBtn = host.mac ? 
+            `<button class="btn btn-sm btn-outline-warning ms-2" onclick="wakeDevice('${host.mac}')" title="WOL 唤醒">⚡</button>` : '';
+            
+        const row = `
+            <tr class="${rowClass}">
+                <td onclick="showDetail('${host.ip}')" class="cursor-pointer ps-4">
+                    <div class="fw-bold text-dark fs-5 font-monospace">${host.ip}</div>
+                </td>
+                <td>
+                    <div class="font-monospace small text-dark fw-bold">${host.mac || '<span class="text-muted fw-normal">-</span>'}</div>
+                    <div class="small text-muted">${host.vendor}</div>
+                </td>
+                <td><span class="badge bg-white text-dark border shadow-sm px-3 py-2 rounded-pill">${host.type}</span></td>
+                <td class="text-end pe-4">
+                    <button class="btn btn-sm btn-primary rounded-pill px-3" onclick="showDetail('${host.ip}')">🔍 深度详情</button>
+                    ${wolBtn}
+                </td>
+            </tr>
+        `;
+        tbody.innerHTML += row;
+    });
+    document.getElementById('resultArea').style.display = 'block';
+}
+
+async function showDetail(ip) {
+    const modal = new bootstrap.Modal(document.getElementById('detailModal'));
+    modal.show();
+    document.getElementById('modalIpDisplay').innerText = ip;
+    document.getElementById('modalLoading').style.display = 'block';
+    document.getElementById('modalContent').style.display = 'none';
+
+    try {
+        const res = await fetch('/scan_detail', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ip}) });
+        const data = await res.json();
+        
+        document.getElementById('osInfo').innerText = data.os || "无法识别";
+        const list = document.getElementById('portList');
+        list.innerHTML = '';
+        
+        if (data.ports.length === 0) {
+            list.innerHTML = '<div class="p-4 text-center text-muted border rounded-3 bg-white">🛡️ 未发现开放端口或被防火墙拦截</div>';
+        } else {
+            data.ports.forEach(p => {
+                let icon = '🔌';
+                if(p.port==22) icon='🐚'; else if([80,443,8080].includes(p.port)) icon='🌐';
+                
+                // 脚本输出
+                let scriptsHtml = '';
+                if (p.scripts && p.scripts.length > 0) {
+                    p.scripts.forEach(s => {
+                        scriptsHtml += `<div class="script-box"><span class="text-warning">${s.id}</span>:\n${s.output}</div>`;
+                    });
+                }
+                
+                list.innerHTML += `
+                    <div class="list-group-item border-0 border-bottom py-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <div>
+                                <span class="port-icon">${icon}</span>
+                                <span class="fw-bold fs-5 me-2">${p.port}</span>
+                                <span class="text-uppercase badge bg-light text-dark border">${p.name}</span>
+                            </div>
+                            <div class="text-end">
+                                <span class="fw-bold small d-block">${p.product}</span>
+                                <span class="text-muted small">${p.version} ${p.extrainfo}</span>
+                            </div>
+                        </div>
+                        ${scriptsHtml}
+                    </div>
+                `;
+            });
+        }
+        document.getElementById('modalLoading').style.display = 'none';
+        document.getElementById('modalContent').style.display = 'block';
+    } catch(e) { document.getElementById('modalLoading').innerText = "错误: " + e; }
+}
+
+async function wakeDevice(mac) {
+    if(confirm('发送 WOL 唤醒包?')) fetch('/wake', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({mac}) }).then(r=>r.json()).then(d=>alert(d.msg));
+}
+</script>
+</body>
+</html>

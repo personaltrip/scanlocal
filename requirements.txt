@@ -1,0 +1,4 @@
+flask
+python-nmap
+wakeonlan
+mac-vendor-lookup

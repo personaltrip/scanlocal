@@ -1,0 +1,27 @@
+services:
+  nmap-scanner:
+    build: .
+    image: scanlocal:latest
+    container_name: lan_scanner
+    
+    # --- 核心网络配置 ---
+    # 使用 host 模式，容器直接共用树莓派的 IP 和网卡
+    # 这样 Nmap 才能发送 ARP 包并获取真实的 MAC 地址
+    network_mode: "host"
+    
+    # --- 权限配置 ---
+    # 给予容器特权，允许操作网络接口 (Nmap 必需)
+    privileged: true
+    
+    # --- 开发便利配置 ---
+    # 挂载当前目录到容器，这样你修改 python 或 html 后
+    # 不需要重新 build 镜像，刷新网页即可生效 (配合 FLASK_DEBUG)
+    volumes:
+      - .:/app
+    
+    environment:
+      - FLASK_APP=app.py
+      # 开启 Debug 模式，支持热重载
+      - FLASK_DEBUG=1
+      
+    restart: unless-stopped

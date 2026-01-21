@@ -1,0 +1,17 @@
+services:
+  nmap-scanner:
+    image: steammilk/scanlocal:v1
+    container_name: lan_scanner
+    
+    # --- 核心网络配置 ---
+    # 使用 host 模式，容器直接共用树莓派的 IP 和网卡
+    # 这样 Nmap 才能发送 ARP 包并获取真实的 MAC 地址
+    network_mode: "host"
+    
+    # --- 权限配置 ---
+    # 给予容器特权，允许操作网络接口 (Nmap 必需)
+    privileged: true
+    
+    environment:
+      - FLASK_APP=app.py
+    restart: unless-stopped
